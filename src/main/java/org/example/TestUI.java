@@ -2,16 +2,20 @@ package org.example;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+
+import io.github.bonigarcia.wdm.WebDriverManager;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.openqa.selenium.*;
 import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
+
 import javax.swing.*;
+
 //Тесты с Ожиданиями
 //1 Открыть сайт google.com и ввести в строку поиска «Сайт компании Победа», после чего нажать Enter.
 //2 Дождаться прогрузки страницы с результатами поиска, после чего кликнуть на первую ссылку (https://www.pobeda.aero/).
@@ -22,25 +26,28 @@ public class TestUI {
 
     @Before
     public void openDriver() {
-        System.setProperty("webdriver.chrome.driver", "/Users/kate/environments/chromedriver-mac-arm64/chromedriver");//открытие браузера
-        driver = new ChromeDriver();
+        // 1. Настраиваем драйвер автоматически
+        WebDriverManager.chromedriver().setup();
+        // 2. Создаем опции
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--start-maximized");//открывает браузер на весь экран
+        options.addArguments("--disable-notifications");//отключает всплывающие уведомления
+        options.addArguments("--remote-allow-origins=*");//важный аргумент для новых версий(Решает проблему: "Invalid Status code=403")
+        //System.setProperty("webdriver.chrome.driver", "/Users/kate/environments/chromedriver-mac-arm64/chromedriver");//открытие браузера
+        // 3. Создаем драйвер
+        driver = new ChromeDriver(options);
     }
 
     @Test
-    public void pobedaPage() throws InterruptedException {
+    public void pobedaPage() {
         //Открыть сайт google.com и ввести в строку поиска «Сайт компании Победа», после чего нажать Enter.
         driver.get("https://www.google.com");
-        try {
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(30));
-            WebElement placeholder = wait.until(ExpectedConditions.elementToBeClickable(// доступен
-                    By.cssSelector("[role=\"combobox\"]") // ищем по части класса
-            ));
-            placeholder.sendKeys("Сайт компании Победа" + Keys.ENTER);
-            //driver.findElement(By.cssSelector("[placeholder=\"Введите поисковый запрос или URL\"]")).sendKeys("Сайт компании Победа"+Keys.ENTER);
-        } finally {
+        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        WebElement placeholder = wait.until(ExpectedConditions.elementToBeClickable(// доступен
+                By.cssSelector("[role=\"combobox\"]") // ищем по части класса
+        ));
+        placeholder.sendKeys("Сайт компании Победа" + Keys.ENTER);
 
-        }
-        ;
         //Дождаться прогрузки страницы
         driver.manage().timeouts().getPageLoadTimeout();
 
@@ -50,27 +57,22 @@ public class TestUI {
         driver.manage().timeouts().getPageLoadTimeout();
 
         //Написано кастомное ожидание текста «Полетели в Калининград» и есть проверка, что картинка действительно отобразилась верная
-        WebElement divpageKalinigrad = driver.findElement(By.className("dp-1exec1i-root-fullHeight"));
-        List<WebElement> elements = divpageKalinigrad.findElements(By.className("dp-1ihjhh6-root"));
+        WebElement buttonK = driver.findElements(By.cssSelector("[class=\"dp-19vkeuu-bullet\"]")).get(9);
+        buttonK.click();
+        WebElement element = driver.findElement(By.xpath("//div[contains(text(), 'Калининград')]"));
         try {
-            driver.manage().timeouts().implicitlyWait(100, TimeUnit.SECONDS);
-
-            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(100));
+            wait = new WebDriverWait(driver, Duration.ofSeconds(10));
 //            WebElement pageKalinigrad = wait.until(ExpectedConditions.visibilityOfElementLocated(
 //                    //By.xpath("//div[text()='Полетели в Калининград!']"
 //                    By.xpath("//div[contains(text(), 'Калининград')]")
 //            ));
             wait.until(driver -> {
-                for (WebElement element : elements) {
-                    String text = element.getText();
-                    if (text.contains("Полетели в Калининград!")) {
-                        return true;
-                    }
+                String text = element.getText();
+                if (text.contains("Полетели в Калининград!")) {
+                    return true;
                 }
                 return false;
             });
-
-            //Assert.assertEquals("Текст на странице не совпадает с текстом «Полетели в Калининград»", "Полетели в Калининград!", pageKalinigrad.getText());
         } catch (Exception e) {
             Assert.assertTrue("На странице не появился текст Калининград", false);
         }
@@ -88,11 +90,10 @@ public class TestUI {
         WebElement firstSection = driver.findElements(By.className("dp-l5fvcz-root-inner")).get(0);
         WebElement secondSection = driver.findElements(By.className("dp-l5fvcz-root-inner")).get(1);
         WebElement throwSection = driver.findElements(By.className("dp-l5fvcz-root-inner")).get(2);
-        WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+        wait = new WebDriverWait(driver, Duration.ofSeconds(10));
         Boolean result1 = wait.until(ExpectedConditions.textToBePresentInElement(firstSection, "Ticket search"));
         Boolean result2 = wait.until(ExpectedConditions.textToBePresentInElement(secondSection, "Online check-in"));
         Boolean result3 = wait.until(ExpectedConditions.textToBePresentInElement(throwSection, "Manage my booking"));
-
 
         Assert.assertTrue("Text not Ticket search", result1);
         Assert.assertTrue("Text not Online check-in", result2);
@@ -100,8 +101,6 @@ public class TestUI {
 
         //List<WebElement> sectionsList = driver.findElements(By.className("dp-l5fvcz-root-inner"));
         //Assert.assertEquals("Text not Ticket search", "Ticket search", sectionsList.get(0).getText());
-        //Assert.assertEquals("Text not Online check-in", "Online check-in", sectionsList.get(1).getText());
-        //Assert.assertEquals("Text not Manage my booking", "Manage my booking", sectionsList.get(2).getText());
     }
 
     @After
